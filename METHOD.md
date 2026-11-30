@@ -118,9 +118,7 @@ If $X$ has full column rank, $f$ is also $m$-strongly convex with $m = \lambda_{
 
 For large runs I also use the accelerated version (FISTA, with a restart when the momentum points uphill). It is the same projection and the same step; only the point where the gradient is taken changes ([`solvers.py`](src/synthcontrol/solvers.py)).
 
-![Solver convergence and agreement](figures/solver_agreement.png)
-
-*Left:* on one simulated problem ($J = 20$, $T_0 = 40$, condition number of $2X^\top X$ = 517), both versions stay under the $O(1/k)$ bound and then converge geometrically, as strong convexity predicts. *Right:* SciPy and my solver on 300 simulated problems of different sizes, including 58 where $X$ is rank-deficient.
+I compared SciPy and my solver on 300 simulated problems of different sizes, including 58 where $X$ is rank-deficient. On a typical problem both versions of my solver stay under the $O(1/k)$ bound and then converge geometrically, as strong convexity predicts.
 
 | Over 300 problems | SciPy SLSQP | My PGD (step 1/L) | PGD + momentum |
 |---|---:|---:|---:|
@@ -211,14 +209,8 @@ These runs use the accelerated version of my solver; it agrees with the plain ve
 1. **Estimation error does not depend on the size of the effect.** Bias and RMSE are flat across $\tau$, as they should be for an additive effect.
 2. **DiD's bias is exactly what the formula in §4 predicts.** The trend factor's post-period mean exceeds its pre-period mean by $6 \times (45.5 - 20.5)/50 = 3.0$. The treated unit's expected trend loading is the expected mean of the top 4 of 20 uniforms, $(20+19+18+17)/(4 \times 21) = 0.881$, against 0.5 for the average donor. So the predicted bias is $3.0 \times 0.381 = 1.14$. The simulated bias is 1.145.
 3. **Synthetic control is better, but not unbiased.** Its bias of about 0.54 surprised me at first. The sweeps show it is the noise term (A) from §4: the bias is 0.13, 0.29, 0.57 and 0.92 at $\sigma$ = 0.25, 0.5, 1 and 2, and zero (7 × 10⁻⁹) without noise. With noisy donors, weights fitted to the pre-period spread onto donors with smaller trend loadings, so the synthetic unit under-predicts the trend. A longer pre-period helps: with the per-period trend held fixed, the bias falls from 0.54 at $T_0 = 20$ to 0.14 at $T_0 = 320$, while DiD's grows (part of this is the trend signal growing relative to the noise). The free intercept does not help here (bias 0.56).
-4. **The placebo test is close to calibrated, slightly liberal.** Under $\tau = 0$ it rejects in 6.0% of panels at the 5% level (nominal 4.8%, s.e. 0.75%) and 11.6% at 10% (nominal 9.5%). The rank histogram below leans slightly towards small ranks. That is the bias at work: a well-fitted treated unit with a biased post-period gap gets a larger RMSPE ratio than the placebos.
+4. **The placebo test is close to calibrated, slightly liberal.** Under $\tau = 0$ it rejects in 6.0% of panels at the 5% level (nominal 4.8%, s.e. 0.75%) and 11.6% at 10% (nominal 9.5%). The distribution of the treated unit's rank leans slightly towards small ranks. That is the bias at work: a well-fitted treated unit with a biased post-period gap gets a larger RMSPE ratio than the placebos.
 5. **Outside the convex hull it fails, and the pre-period fit shows it.** The bias is 2.89 with no true effect, and the test rejects in 31% of null panels. But the median pre-period RMSPE is 1.67, against 0.96 inside the hull (where it is close to $\sigma$, as it should be). In 98.3% of outside panels the pre-period RMSPE exceeds the 95th percentile of the inside panels, and in 60% the treated unit has the worst pre-period fit of all 21 units (0.3% inside). The first threshold needs knowledge of $\sigma$ that real data does not give you. The second does not, and it is the check I would use in practice.
-
-![Placebo calibration and power](figures/sim_calibration.png)
-
-![Convex hull success and failure](figures/sim_convex_hull.png)
-
-*One panel of each design with τ = 2.* Inside the hull, the synthetic control (orange) tracks the true untreated path (dotted) after $T_0$ and DiD (purple dashed) falls below it. Outside the hull, the treated unit's trend is steeper than any mixture of donors, so the synthetic control lags behind it already in the pre-period, and after $T_0$ the error adds to the true effect.
 
 Code: [`scripts/simulate.py`](scripts/simulate.py). Results: [`results/simulation_summary.md`](results/simulation_summary.md), [`results/simulation_sweeps.csv`](results/simulation_sweeps.csv).
 
@@ -266,7 +258,7 @@ The outcome is daily views of the **ChatGPT article on Italian Wikipedia**, huma
 
 The donors are the same article in other language editions. Each edition is read mostly in countries where ChatGPT stayed available, and all of them saw the same global news: the GPT-4 release on 14 March, the "pause giant AI experiments" open letter on 29 March, and so on. I started from 26 language editions whose article had at least a few hundred views a day in early 2023 ([`italy_config.py`](scripts/italy_config.py)). I left out English (and Simple English) on purpose: English Wikipedia is read all over the world, including by Italians, so it could be directly affected.
 
-**Data screen.** On donors only, I drop a language if it has days with zero views in the window (the article did not exist yet), fewer than 100 views a day, or a single day more than 5 times the median of the 15 days around it (a burst of automated traffic). This removed Ukrainian (one day at 11 times its local median) and Czech, Hungarian, Greek, Romanian and Finnish (no recorded views until some day between 7 and 24 January). **20 donors** remain.
+**Data screen.** On donors only, and using the pre-period only so that no post-ban outcome affects which donors are kept, I drop a language if it has days with zero views (the article did not exist yet), fewer than 100 views a day, or a single day more than 5 times the median of the 15 days around it (a burst of automated traffic). This removed Ukrainian (one day at 11 times its local median) and Czech, Hungarian, Greek, Romanian and Finnish (no recorded views until some day between 7 and 24 January). **20 donors** remain.
 
 **Spillover is the main threat.** The ban was international news, and regulators elsewhere reacted inside the ban window: Spain's data-protection agency opened an investigation and the European Data Protection Board set up a ChatGPT task force on 13 April, and German and French regulators said publicly that they were examining it. If that news raised interest in ChatGPT among Spanish, German or French readers, the synthetic Italy is pushed up during the ban and the Italian deficit looks larger than it is. I check this by dropping those three languages.
 
@@ -313,8 +305,6 @@ Italy had two public holidays in weeks 2–4 that the donor countries mostly did
 Fitting only on 1 January to 2 March and pretending the ban started on 3 March, the synthetic control predicts the next 28 days to within 3.1% (p = 0.67), and that window contains the GPT-4 release. Common shocks are absorbed by the donors, and the synthetic control does not drift away from Italy by itself.
 
 ### Sensitivity
-
-![Sensitivity](figures/italy_sensitivity.png)
 
 Full table: [`results/italy_chatgpt_sensitivity.md`](results/italy_chatgpt_sensitivity.md). Across 14 specifications (main, leave-one-out for each of the 6 weighted donors, pre-period from 15 December or from 1 February, weekly data, no intercept, the ban dated 30 March, dropping Spanish, German and French, and no data screen):
 
@@ -364,8 +354,6 @@ The test suite (`pytest`, 94 test cases, about 20 s) checks each part separately
 Beyond the tests: solver agreement on 300 problems and on all real data sets (§3, §7), pysyncon agreement (§7), the Proposition 99 replication (§7), calibration and power by simulation (§6), and an in-time placebo on the real data (§8).
 
 ## References
-
-### References
 
 * A. Abadie and J. Gardeazabal (2003). *The Economic Costs of Conflict: A Case Study of the Basque Country.* American Economic Review.
 * A. Abadie, A. Diamond and J. Hainmueller (2010). *Synthetic Control Methods for Comparative Case Studies: Estimating the Effect of California's Tobacco Control Program.* Journal of the American Statistical Association.
