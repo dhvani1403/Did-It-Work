@@ -50,8 +50,11 @@ def load(outcome):
     return pd.read_csv(PROCESSED / ("italy_%s_daily.csv" % outcome), index_col=0, parse_dates=True)
 
 
-def screen(df, donors, start=cfg.PRE_START, end=cfg.POST_END, min_views=100):
+def screen(df, donors, start=cfg.PRE_START, end=cfg.BAN_START - pd.Timedelta(days=1), min_views=100):
     """Data-quality screen on donors only (Italy's series is never looked at here).
+
+    The screen looks at the pre-period only (``end`` defaults to the day before the
+    ban), so donors are chosen without seeing any post-treatment outcome.
 
     Drop a donor if, between ``start`` and ``end``,
       * it has any day with zero views (article missing or not yet created), or
@@ -101,7 +104,6 @@ def windows(dates, T0, freq="D"):
     the ban window into its first week (news) and the remaining three weeks.
     """
     lift_row = int((dates < cfg.LIFT).sum())
-    week = 1 if freq == "W" else 7
     news_end = int((dates < cfg.BAN_START + pd.Timedelta(days=7)).sum())
     return {"ban": slice(T0, lift_row), "ban_week1": slice(T0, news_end),
             "ban_weeks2_4": slice(news_end, lift_row), "lift": slice(lift_row, len(dates))}
